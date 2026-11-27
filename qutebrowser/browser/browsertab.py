@@ -924,6 +924,14 @@ class AbstractTabPrivate:
     def shutdown(self) -> None:
         raise NotImplementedError
 
+    def desktop_media_sources(self) -> Sequence[Any]:
+        """Get the screens/windows the page currently can be given access to."""
+        return []
+
+    def desktop_media_select(self, target: str) -> None:
+        """Share the given screen/window with the page asking for it."""
+        raise UnsupportedOperationError
+
     def run_js_sync(self, code: str) -> Any:
         """Run javascript sync.
 

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <script type="text/javascript">
+            function share_screen() {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                    console.log("[SKIP] getDisplayMedia unavailable");
+                    return;
+                }
+                navigator.mediaDevices.getDisplayMedia({video: true}).then(stream => {
+                    stream.getTracks().forEach(track => track.stop());
+                    console.log("desktop capture granted");
+                }).catch(error => {
+                    console.log("desktop capture denied");
+                });
+            }
+        </script>
+    </head>
+    <body>
+        <input type="button" onclick="share_screen()" value="Share screen" id="button">
+    </body>
+</html>

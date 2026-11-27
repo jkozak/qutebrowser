@@ -8,6 +8,7 @@ import logging
 import textwrap
 
 import pytest
+from qutebrowser.qt.core import QTimer
 QtWebEngineCore = pytest.importorskip("qutebrowser.qt.webenginecore")
 QWebEnginePage = QtWebEngineCore.QWebEnginePage
 QWebEngineScriptCollection = QtWebEngineCore.QWebEngineScriptCollection
@@ -244,3 +245,95 @@ class TestWebEnginePermissions:
             pytest.skip("enum member not available")
         assert clipboard in permissions_cls._options
         assert clipboard in permissions_cls._messages
+
+
+class TestDesktopMedia:
+
+    @pytest.fixture
+    def request_stub(self, stubs):
+        return stubs.FakeDesktopMediaRequest(
+            screens=['Screen 1'], windows=['xterm'])
+
+    @pytest.fixture
+    def tab(self, webengine_tab, tabbed_browser_stubs, status_command_stub,
+            mode_manager, monkeypatch):
+        tabbed_browser_stubs[0].widget.tabs = [webengine_tab]
+        tabbed_browser_stubs[0].widget.current_index = 1
+
+        def cmd_set_text(text):
+            status_command_stub.setText(text)
+            mode_manager.enter(usertypes.KeyMode.command, 'test')
+
+        monkeypatch.setattr(
+            status_command_stub, 'cmd_set_text', cmd_set_text, raising=False)
+        return webengine_tab
+
+    def test_request_opens_picker(self, tab, request_stub, status_command_stub,
+                                  mode_manager):
+        seen = {}
+
+        def check():
+            seen['text'] = status_command_stub.text()
+            seen['mode'] = mode_manager.mode
+            seen['targets'] = [
+                s.target for s in tab.private_api.desktop_media_sources()]
+            seen['cancelled'] = request_stub.cancelled
+            tab.desktop_media.cancel()
+
+        QTimer.singleShot(0, check)
+        # Blocks until answered, as the request is only valid inside the slot
+        tab._on_desktop_media_requested(request_stub)
+
+        assert seen == {
+            'text': ':screen-share-select ',
+            'mode': usertypes.KeyMode.command,
+            'targets': ['screen/0', 'window/0'],
+            'cancelled': False,
+        }
+
+    def test_select(self, tab, request_stub, mode_manager):
+        def select():
+            # Same order as :command-accept
+            mode_manager.leave(usertypes.KeyMode.command, 'test')
+            tab.private_api.desktop_media_select('window/0')
+
+        QTimer.singleShot(0, select)
+        tab._on_desktop_media_requested(request_stub)
+
+        assert request_stub.selected == ('window', 0)
+        assert not request_stub.cancelled
+        assert tab.private_api.desktop_media_sources() == []
+
+    def test_leaving_command_mode_cancels(self, tab, request_stub,
+                                          mode_manager):
+        QTimer.singleShot(
+            0, lambda: mode_manager.leave(usertypes.KeyMode.command, 'test'))
+        tab._on_desktop_media_requested(request_stub)
+
+        assert request_stub.cancelled
+        assert tab.private_api.desktop_media_sources() == []
+
+    def test_load_cancels(self, tab, request_stub):
+        QTimer.singleShot(0, tab.abort_questions.emit)
+        tab._on_desktop_media_requested(request_stub)
+        assert request_stub.cancelled
+
+    def test_no_sources(self, tab, stubs, status_command_stub, message_mock,
+                        caplog):
+        request = stubs.FakeDesktopMediaRequest()
+        with caplog.at_level(logging.ERROR):
+            tab._on_desktop_media_requested(request)
+        assert request.cancelled
+        assert status_command_stub.text() == ''
+        msg = message_mock.getmsg(usertypes.MessageLevel.error)
+        assert msg.text == "No screens or windows available to share."
+
+    def test_background_tab(self, tab, request_stub, tabbed_browser_stubs,
+                            status_command_stub, message_mock, caplog):
+        tabbed_browser_stubs[0].widget.tabs = [None, tab]
+        with caplog.at_level(logging.WARNING):
+            tab._on_desktop_media_requested(request_stub)
+        assert request_stub.cancelled
+        assert status_command_stub.text() == ''
+        msg = message_mock.getmsg(usertypes.MessageLevel.warning)
+        assert msg.text == "Screen sharing request from a background tab was denied."

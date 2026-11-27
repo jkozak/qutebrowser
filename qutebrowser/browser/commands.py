@@ -453,6 +453,23 @@ class CommandDispatcher:
         if not keep:
             tabbed_browser.close_tab(tab, add_undo=False, transfer=True)
 
+    @cmdutils.register(instance='command-dispatcher', scope='window',
+                       backend=usertypes.Backend.QtWebEngine)
+    @cmdutils.argument('target', completion=miscmodels.screen_share)
+    def screen_share_select(self, target: str) -> None:
+        """Pick the screen or window to share with the page asking for one.
+
+        The commandline is opened with this command when a page wants to share
+        the screen (Qt 6.7 and newer). Leaving it denies the request.
+
+        Args:
+            target: What to share, as `screen/<index>` or `window/<index>`.
+        """
+        try:
+            self._current_widget().private_api.desktop_media_select(target)
+        except browsertab.WebTabError as e:
+            raise cmdutils.CommandError(str(e))
+
     @cmdutils.register(instance='command-dispatcher', scope='window')
     @cmdutils.argument('win_id', completion=miscmodels.window)
     @cmdutils.argument('count', value=cmdutils.Value.count)

@@ -368,6 +368,38 @@ Feature: Prompts
         And the javascript message "Script loaded" should not be logged
         And the page should contain the plaintext "Script not loaded"
 
+    # Screen sharing
+
+    @qtwebkit_skip @qt>=6.7
+    Scenario: Picking a screen to share
+        When I set content.desktop_capture to true
+        And I open data/prompt/desktopcapture.html in a new tab
+        And I run :click-element id button
+        And I wait for "Entering mode KeyMode.command (reason: cmd focus)" in the log
+        And I run :completion-item-focus next
+        And I run :command-accept
+        Then the javascript message "desktop capture granted" should be logged
+
+    @qtwebkit_skip @qt>=6.7
+    Scenario: Leaving the screen picker
+        When I set content.desktop_capture to true
+        And I open data/prompt/desktopcapture.html in a new tab
+        And I run :click-element id button
+        And I wait for "Entering mode KeyMode.command (reason: cmd focus)" in the log
+        And I run :mode-leave
+        Then the javascript message "desktop capture denied" should be logged
+
+    @qtwebkit_skip @qt>=6.7
+    Scenario: Picking an invalid screen to share
+        When I set content.desktop_capture to true
+        And I open data/prompt/desktopcapture.html in a new tab
+        And I run :click-element id button
+        And I wait for "Entering mode KeyMode.command (reason: cmd focus)" in the log
+        And I run :cmd-set-text :screen-share-select screen/99
+        And I run :command-accept
+        Then the error "There is no screen 99." should be shown
+        And the javascript message "desktop capture denied" should be logged
+
     # Geolocation
 
     Scenario: Always rejecting geolocation

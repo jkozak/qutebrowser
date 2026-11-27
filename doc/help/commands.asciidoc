@@ -105,6 +105,7 @@ possible to run or bind multiple commands by separating them with `;;`.
 |<<report,report>>|Report a bug in qutebrowser.
 |<<restart,restart>>|Restart qutebrowser while keeping existing tabs open.
 |<<save,save>>|Save configs and state.
+|<<screen-share-select,screen-share-select>>|Pick the screen or window to share with the page asking for one.
 |<<screenshot,screenshot>>|Take a screenshot of the currently shown part of the page.
 |<<scroll,scroll>>|Scroll the current tab in the given direction.
 |<<scroll-page,scroll-page>>|Scroll the frame page-wise.
@@ -1164,6 +1165,17 @@ Save configs and state.
 ==== positional arguments
 * +'what'+: What to save (`config`/`key-config`/`cookies`/...). If not given, everything is saved.
 
+
+[[screen-share-select]]
+=== screen-share-select
+Syntax: +:screen-share-select 'target'+
+
+Pick the screen or window to share with the page asking for one.
+
+The commandline is opened with this command when a page wants to share the screen (Qt 6.7 and newer). Leaving it denies the request.
+
+==== positional arguments
+* +'target'+: What to share, as `screen/<index>` or `window/<index>`.
 
 [[screenshot]]
 === screenshot

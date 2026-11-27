@@ -316,3 +316,14 @@ def process(*, info):
         cat = listcategory.ListCategory(what.capitalize(), entries, sort=False)
         model.add_category(cat)
     return model
+
+
+def screen_share(*, info):
+    """A model to complete on screens/windows which can be shared."""
+    sources = info.cur_tab.private_api.desktop_media_sources()
+    model = completionmodel.CompletionModel(column_widths=(20, 80, 0))
+    for kind, name in [('screen', "Screens"), ('window', "Windows")]:
+        items = [(source.target, source.title)
+                 for source in sources if source.kind == kind]
+        model.add_category(listcategory.ListCategory(name, items, sort=False))
+    return model

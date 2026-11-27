@@ -19,6 +19,13 @@ breaking changes (such as renamed commands) can happen in minor releases.
 v3.8.0 (unreleased)
 -------------------
 
+Added
+~~~~~
+
+- With Qt 6.7+, when a page wants to share the screen, the screen or window to
+  share can now be picked via the completion of the new `:screen-share-select`
+  command, instead of always sharing the primary screen (#8214).
+
 Removed
 ~~~~~~~
 

@@ -31,6 +31,7 @@ from qutebrowser.completion.models import (
 from qutebrowser.config import configdata, configtypes
 from qutebrowser.utils import usertypes, utils
 from qutebrowser.mainwindow import tabbedbrowser
+from qutebrowser.browser.webengine import desktopmedia
 
 
 def _check_completions(model, expected):
@@ -1520,3 +1521,32 @@ def test_listcategory_hypothesis(text):
     """Make sure we can't produce invalid patterns."""
     cat = listcategory.ListCategory("test", [])
     cat.set_pattern(text)
+
+
+def test_screen_share_completion(qtmodeltester, info, stubs):
+    request = stubs.FakeDesktopMediaRequest(
+        screens=['Screen 1'], windows=['xterm', 'emacs'])
+    picker = desktopmedia.Picker()
+    picker.start(request)
+    info.cur_tab = mock.Mock()
+    info.cur_tab.private_api.desktop_media_sources = picker.sources
+
+    model = miscmodels.screen_share(info=info)
+    model.set_pattern('')
+    qtmodeltester.check(model)
+
+    _check_completions(model, {
+        'Screens': [('screen/0', 'Screen 1', None)],
+        'Windows': [
+            ('window/0', 'xterm', None),
+            ('window/1', 'emacs', None),
+        ],
+    })
+
+
+def test_screen_share_completion_nothing_pending(info):
+    info.cur_tab = mock.Mock()
+    info.cur_tab.private_api.desktop_media_sources.return_value = []
+    model = miscmodels.screen_share(info=info)
+    model.set_pattern('')
+    _check_completions(model, {'Screens': [], 'Windows': []})

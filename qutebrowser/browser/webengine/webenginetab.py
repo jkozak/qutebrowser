@@ -21,10 +21,11 @@ from qutebrowser.config import config
 from qutebrowser.browser import browsertab, eventfilter, shared, webelem, greasemonkey
 from qutebrowser.browser.webengine import (webview, webengineelem, tabhistory,
                                            webenginesettings, certificateerror,
-                                           webengineinspector)
+                                           webengineinspector, desktopmedia)
 
 from qutebrowser.utils import (usertypes, qtutils, log, javascript, utils,
-                               resources, message, jinja, debug, version, urlutils)
+                               resources, message, jinja, debug, version, urlutils,
+                               objreg)
 from qutebrowser.qt import sip, machinery
 from qutebrowser.misc import objects, miscwidgets
 
@@ -1267,6 +1268,12 @@ class WebEngineTabPrivate(browsertab.AbstractTabPrivate):
     def run_js_sync(self, code):
         raise browsertab.UnsupportedOperationError
 
+    def desktop_media_sources(self):
+        return self._tab.desktop_media.sources()
+
+    def desktop_media_select(self, target):
+        self._tab.desktop_media.select(target)
+
     def _init_inspector(self, splitter, win_id, parent=None):
         return webengineinspector.WebEngineInspector(splitter, win_id, parent)
 
@@ -1295,6 +1302,7 @@ class WebEngineTab(browsertab.AbstractTab):
         widget = webview.WebEngineView(tabdata=self.data, win_id=win_id,
                                        private=private)
         self.history = WebEngineHistory(tab=self)
+        self.desktop_media = desktopmedia.Picker()
         self.scroller = WebEngineScroller(tab=self, parent=self)
         self.caret = WebEngineCaret(mode_manager=mode_manager,
                                     tab=self, parent=self)
@@ -1312,6 +1320,7 @@ class WebEngineTab(browsertab.AbstractTab):
         self.settings = webenginesettings.WebEngineSettings(settings=None)
         self._set_widget(widget)
         self._connect_signals()
+        mode_manager.left.connect(self._on_mode_left)
         self.backend = usertypes.Backend.QtWebEngine
         self._child_event_filter = None
         self._saved_zoom = None
@@ -1724,6 +1733,42 @@ class WebEngineTab(browsertab.AbstractTab):
         else:
             selection.selectNone()
 
+    def _on_desktop_media_requested(self, request):
+        """Let the user pick a screen/window to share via the completion."""
+        if not desktopmedia.sources(request):
+            request.cancel()
+            message.error("No screens or windows available to share.")
+            return
+
+        tabbed_browser = objreg.get(
+            'tabbed-browser', scope='window', window=self.win_id)
+        if tabbed_browser.widget.currentWidget() is not self:
+            # The completion is tied to the current tab
+            request.cancel()
+            message.warning(
+                "Screen sharing request from a background tab was denied.")
+            return
+
+        # The request is only valid until we return (PyQt doesn't let us copy
+        # it), so like with blocking prompts, we spin a local event loop until
+        # it was answered via :screen-share-select or by leaving command mode.
+        loop = qtutils.EventLoop()
+        self.desktop_media.start(request, on_done=loop.quit)
+        status_command = objreg.get(
+            'status-command', scope='window', window=self.win_id)
+        status_command.cmd_set_text(':screen-share-select ')
+        loop.exec()
+        # Make sure we never keep the request around, e.g. when quitting.
+        self.desktop_media.cancel()
+
+    @pyqtSlot(usertypes.KeyMode)
+    def _on_mode_left(self, mode):
+        if mode == usertypes.KeyMode.command and self.desktop_media.pending:
+            # When accepting the commandline, the mode is left before the
+            # command is run, so we can only know afterwards whether the
+            # request was answered.
+            QTimer.singleShot(0, self.desktop_media.cancel)
+
     def _connect_signals(self):
         view = self._widget
         page = view.page()
@@ -1741,6 +1786,9 @@ class WebEngineTab(browsertab.AbstractTab):
         page.navigation_request.connect(self._on_navigation_request)
         page.printRequested.connect(self._on_print_requested)
         page.selectClientCertificate.connect(self._on_select_client_certificate)
+        if hasattr(page, 'desktopMediaRequested'):  # Qt >= 6.7
+            page.desktopMediaRequested.connect(self._on_desktop_media_requested)
+            self.abort_questions.connect(self.desktop_media.cancel)
 
         view.titleChanged.connect(self.title_changed)
         view.urlChanged.connect(self._on_url_changed)

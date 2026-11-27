@@ -16,7 +16,8 @@ import builtins
 import importlib
 import types
 
-from qutebrowser.qt.core import pyqtSignal, QPoint, QProcess, QObject, QUrl, QByteArray
+from qutebrowser.qt.core import (pyqtSignal, QPoint, QProcess, QObject, QUrl, QByteArray,
+                                 QStringListModel)
 from qutebrowser.qt.gui import QIcon
 from qutebrowser.qt.network import (QNetworkRequest, QAbstractNetworkCache,
                              QNetworkCacheMetaData)
@@ -417,6 +418,32 @@ class StatusBarCommandStub(QLineEdit):
 
     def prefix(self):
         return self.text()[0]
+
+
+class FakeDesktopMediaRequest:
+
+    """Stub for a QWebEngineDesktopMediaRequest."""
+
+    def __init__(self, screens=(), windows=()):
+        self._screens = QStringListModel(list(screens))
+        self._windows = QStringListModel(list(windows))
+        self.selected = None
+        self.cancelled = False
+
+    def screensModel(self):
+        return self._screens
+
+    def windowsModel(self):
+        return self._windows
+
+    def selectScreen(self, index):
+        self.selected = ('screen', index.row())
+
+    def selectWindow(self, index):
+        self.selected = ('window', index.row())
+
+    def cancel(self):
+        self.cancelled = True
 
 
 class UrlMarkManagerStub(QObject):
